@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#16171a" />
+    <meta name="description" content="See what you play: notes, chords and sheet music from your MIDI keyboard." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Tribunal Keys</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon.svg" alt="" width="28" height="28" />
+        <span>Tribunal Keys</span>
+        <span class="mode">Live view</span>
+      </div>
+      <div class="controls">
+        <label class="field">
+          <span>MIDI input</span>
+          <select id="input"></select>
+        </label>
+        <label class="field">
+          <span>Key</span>
+          <select id="key"></select>
+        </label>
+        <label class="toggle"><input type="checkbox" id="names" /> Letters on keys</label>
+        <label class="toggle"><input type="checkbox" id="sound" /> Sound</label>
+      </div>
+    </header>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+
+    <main class="stage">
+      <section id="readout" class="readout idle" aria-live="polite">
+        <div class="symbol" data-symbol></div>
+        <div class="detail" data-detail></div>
+        <div class="notes" data-notes></div>
+        <div class="pedal" data-pedal><span class="dot"></span> Sustain pedal</div>
+      </section>
+      <section class="paper">
+        <div id="staff" class="staff"></div>
+      </section>
+    </main>
+
+    <footer class="piano">
+      <div id="keyboard"></div>
+      <p id="hint" class="hint"></p>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

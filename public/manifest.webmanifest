@@ -1,0 +1,14 @@
+{
+  "name": "Tribunal Keys",
+  "short_name": "Tribunal Keys",
+  "description": "See what you play: notes, chords and sheet music from your MIDI keyboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#16171a",
+  "theme_color": "#16171a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
