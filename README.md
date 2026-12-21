@@ -19,6 +19,10 @@ Options: **Key** spells black keys as sharps or flats, **Letters on keys** label
 **Sound** turns on a simple built-in piano sound for controllers without speakers (leave it off when
 Bitwig is making the sound).
 
+**The screen stays on while you play.** A tablet would otherwise go to sleep mid-song, because playing a
+MIDI keyboard doesn't count as touching the screen. After 10 minutes with no notes or taps it may sleep
+again (Chrome and Edge; uses the browser's Screen Wake Lock).
+
 No MIDI keyboard connected? Click the on-screen keys, or use the computer keyboard:
 `A W S E D F T G Y H U J K O L P ;` play C to E, `Z`/`X` change octave, and holding `Space` is the
 sustain pedal.
@@ -96,6 +100,7 @@ src/
   ui/keyboard.ts       88-key SVG keyboard, mouse and touch input
   ui/staff.ts          grand staff (uses VexFlow)
   ui/readout.ts        the text panel
+  ui/keep-awake.ts     keeps the screen on while you're playing
   audio/synth.ts       optional built-in sound (Web Audio)
   input/qwerty.ts      computer-keyboard piano
   song/practice.ts     wait mode: which keys each step needs, right/wrong notes, hand choice

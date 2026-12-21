@@ -5,6 +5,7 @@ import { ALL_INPUTS, MidiInputManager, type InputInfo, type MidiStatus } from '.
 import { NoteState } from './midi/note-state';
 import { DEFAULT_KEY, KEYS, pretty, spellMidi } from './music/spelling';
 import { SongMode } from './song/song-mode';
+import { KeepAwake } from './ui/keep-awake';
 import { Keyboard } from './ui/keyboard';
 import { Readout } from './ui/readout';
 import { MidiMonitor } from './ui/monitor';
@@ -86,6 +87,10 @@ for (const tab of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
   tab.addEventListener('click', () => setMode(tab.dataset.mode as Mode));
 }
 
+// Playing a MIDI keyboard doesn't count as using the tablet, so without this its screen turns off mid-song.
+const keepAwake = new KeepAwake();
+window.addEventListener('pointerdown', () => keepAwake.poke());
+
 /** Wrong notes in Song mode flash red on the keyboard until this time. */
 const wrongUntil = new Map<number, number>();
 const WRONG_FLASH_MS = 350;
@@ -96,6 +101,7 @@ let lastPlayed: number[] = [];
 
 state.subscribe((s, change) => {
   synth.handle(s, change); // straight away, not on the next frame, to keep sound latency low
+  if (change.attacks.length > 0) keepAwake.poke();
   if (mode === 'song') {
     for (const { note } of change.attacks) {
       if (songMode.noteOn(note) === 'wrong') {
