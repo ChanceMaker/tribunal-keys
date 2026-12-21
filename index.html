@@ -14,7 +14,10 @@
       <div class="brand">
         <img src="./icon.svg" alt="" width="28" height="28" />
         <span>Tribunal Keys</span>
-        <span class="mode">Live view</span>
+        <nav class="modes" role="tablist" aria-label="Mode">
+          <button type="button" role="tab" data-mode="live">Live</button>
+          <button type="button" role="tab" data-mode="song">Song</button>
+        </nav>
       </div>
       <div class="controls">
         <label class="field">
@@ -48,7 +51,7 @@
       <ol></ol>
     </aside>
 
-    <main class="stage">
+    <main id="live" class="stage">
       <section id="readout" class="readout idle" aria-live="polite">
         <div class="symbol" data-symbol></div>
         <div class="detail" data-detail></div>
@@ -57,6 +60,39 @@
       </section>
       <section class="paper">
         <div id="staff" class="staff"></div>
+      </section>
+    </main>
+
+    <main id="song" class="song" hidden>
+      <div class="song-bar">
+        <label class="field">
+          <span>Song</span>
+          <select data-pick></select>
+        </label>
+        <button type="button" class="btn" data-open>Open file…</button>
+        <input type="file" data-file accept=".musicxml,.xml,.mxl,.mid,.midi" hidden />
+        <label class="field">
+          <span>Practise</span>
+          <select data-hands>
+            <option value="both">Both hands</option>
+            <option value="right">Right hand</option>
+            <option value="left">Left hand</option>
+          </select>
+        </label>
+        <div class="song-steps">
+          <button type="button" class="btn" data-restart>Restart</button>
+          <button type="button" class="btn" data-back title="Back one step" aria-label="Back one step">◀</button>
+          <button type="button" class="btn" data-skip title="Skip this step" aria-label="Skip this step">▶</button>
+        </div>
+        <div class="legend" aria-hidden="true">
+          <span class="swatch right"></span>Right hand <span class="swatch left"></span>Left hand
+          <span class="swatch you"></span>You
+        </div>
+        <div class="song-progress" data-progress aria-live="polite"></div>
+      </div>
+      <section class="paper score-wrap">
+        <div class="score" data-score></div>
+        <p class="score-message" data-message></p>
       </section>
     </main>
 

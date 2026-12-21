@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "opensheetmusicdisplay": "^3.0.0",
     "tonal": "^6.20.0",
     "vexflow": "^5.12.0"
   },

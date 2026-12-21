@@ -27,6 +27,10 @@ export interface KeyboardView {
   tonic: string;
   /** Show a letter on every white key, not just on C. */
   showAllNames: boolean;
+  /** Song mode: keys to play next, coloured by the hand that plays them. */
+  targets?: { midi: number; hand: 'right' | 'left' }[];
+  /** Song mode: keys just played that weren't in the song; they flash red. */
+  wrong?: number[];
 }
 
 /** An 88-key piano drawn in SVG. Lights up held and sustained keys and labels them by name. */
@@ -86,27 +90,32 @@ export class Keyboard {
   update(view: KeyboardView): void {
     const pressed = new Set(view.pressed);
     const sustained = new Set(view.sustained);
+    const wrong = new Set(view.wrong ?? []);
+    const targets = new Map((view.targets ?? []).map((t) => [t.midi, t.hand]));
+    const isLit = (midi: number) => pressed.has(midi) || sustained.has(midi) || targets.has(midi) || wrong.has(midi);
     for (const [midi, rect] of this.keys) {
+      const hand = targets.get(midi);
       rect.classList.toggle('pressed', pressed.has(midi));
       rect.classList.toggle('sustained', !pressed.has(midi) && sustained.has(midi));
+      rect.classList.toggle('target-right', hand === 'right' && !pressed.has(midi));
+      rect.classList.toggle('target-left', hand === 'left' && !pressed.has(midi));
+      rect.classList.toggle('wrong', wrong.has(midi));
     }
     for (const [midi, parts] of this.cMarkerParts) {
-      const lit = pressed.has(midi) || sustained.has(midi);
-      for (const part of parts) part.classList.toggle('on-lit-key', lit);
+      for (const part of parts) part.classList.toggle('on-lit-key', isLit(midi));
     }
 
     this.labels.replaceChildren();
-    for (const midi of [...pressed, ...sustained]) {
+    const labelled = new Map<number, string>();
+    for (const midi of targets.keys()) labelled.set(midi, `target-${targets.get(midi)}`);
+    for (const midi of sustained) labelled.set(midi, 'sustained');
+    for (const midi of pressed) labelled.set(midi, '');
+    for (const [midi, kind] of labelled) {
       const x = this.keyCenters.get(midi);
       if (x === undefined) continue;
       // Black-key labels sit on the upper row so neighbouring white and black labels don't collide.
       const y = isBlack(midi) ? 16 : 36;
-      const label = svg('text', {
-        x,
-        y,
-        class: `key-label${pressed.has(midi) ? '' : ' sustained'}`,
-        'text-anchor': 'middle',
-      });
+      const label = svg('text', { x, y, class: `key-label ${kind}`.trim(), 'text-anchor': 'middle' });
       label.textContent = pretty(spellMidi(midi, view.tonic).pc);
       this.labels.append(label);
     }
@@ -115,11 +124,10 @@ export class Keyboard {
     if (view.showAllNames) {
       for (let midi = LOWEST; midi <= HIGHEST; midi++) {
         if (isBlack(midi) || midi % 12 === 0) continue; // C keys already carry their octave label
-        const lit = pressed.has(midi) || sustained.has(midi);
         const text = svg('text', {
           x: this.keyCenters.get(midi)!,
           y: LABEL_LANE + WHITE_H - 10,
-          class: `white-letter${lit ? ' on-lit-key' : ''}`,
+          class: `white-letter${isLit(midi) ? ' on-lit-key' : ''}`,
           'text-anchor': 'middle',
         });
         text.textContent = spellMidi(midi, 'C').pc;

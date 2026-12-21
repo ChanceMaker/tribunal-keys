@@ -11,8 +11,9 @@ export default defineConfig({
     port: 5173,
   },
   build: {
-    // VexFlow embeds its music fonts (~0.9 MB before gzip), so the bundle is legitimately large.
-    chunkSizeWarningLimit: 1200,
+    // VexFlow embeds its music fonts (~0.9 MB before gzip), and Song mode's sheet-music library is one
+    // prebuilt 1.5 MB file loaded only when Song mode opens, so these chunks are legitimately large.
+    chunkSizeWarningLimit: 1600,
   },
   test: {
     environment: 'node',

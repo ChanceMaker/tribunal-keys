@@ -3,7 +3,7 @@
 A free, browser-based piano learning app for MIDI keyboards. It runs in Chrome or Edge on Windows
 and Chrome on Android, with nothing to install, and can be installed from the browser as a desktop app.
 
-## Live view (current)
+## Live view
 
 Pick a MIDI input and play. The app shows:
 
@@ -22,6 +22,23 @@ Bitwig is making the sound).
 No MIDI keyboard connected? Click the on-screen keys, or use the computer keyboard:
 `A W S E D F T G Y H U J K O L P ;` play C to E, `Z`/`X` change octave, and holding `Space` is the
 sustain pedal.
+
+## Song mode
+
+Switch to **Song** at the top to practise a piece. Pick one of the free beginner songs, or open your own
+**MusicXML** file (`.musicxml`, `.xml` or compressed `.mxl`; from MuseScore use **File → Export →
+MusicXML**). You can also drop a file onto the page. The file stays on your device.
+
+- A blue cursor marks where you are in the score, and the keys to play next light up: **green for the
+  right hand, orange for the left**, with their names above them.
+- **Wait mode:** the song waits until you've played the right notes, then moves on. Chords can be
+  played in any order. Wrong notes flash red and are counted.
+- **Practise** one hand at a time: the other hand's notes are skipped.
+- **Restart**, step **back** or **skip** a step. Your last song and hand choice are remembered.
+
+The app reads the piano part's upper staff as the right hand and the lower staff as the left (also when
+a file splits the piano into two parts). Grace notes and tied-over notes aren't waited on. MIDI files
+can't be shown as sheet music yet; open them in MuseScore and export MusicXML.
 
 ## Running it
 
@@ -81,13 +98,22 @@ src/
   ui/readout.ts        the text panel
   audio/synth.ts       optional built-in sound (Web Audio)
   input/qwerty.ts      computer-keyboard piano
+  song/practice.ts     wait mode: which keys each step needs, right/wrong notes, hand choice
+  song/score.ts        sheet music and cursor (uses OpenSheetMusicDisplay, loaded only in Song mode)
+  song/song-mode.ts    the Song mode controls: open, pick hands, restart, back, skip
+  song/library.ts      the built-in songs, stored in public/songs/
   main.ts              wires it all together, saves settings in localStorage
 ```
+
+The built-in songs in `public/songs/` are short arrangements written for this app and free to use (CC0).
+"Ode to Joy" is Beethoven's melody, which is in the public domain.
 
 ## Roadmap
 
 1. ~~Live view~~
-2. Load a MusicXML file (exported from MuseScore), show the score, and play it with a moving cursor
-3. Wait mode: the cursor waits until you play the right notes
-4. Scoring and practice history
-5. Optional local AI helpers (Ollama), e.g. a theory tutor that explains any symbol in the score
+2. ~~Song mode: open a MusicXML file, show the score with a moving cursor~~
+3. ~~Wait mode: the cursor waits until you play the right notes~~
+4. Keyboard zoomed to the song's range (bigger keys on tablets), loop a section, play along at a tempo
+5. MIDI files as falling notes (no sheet music needed), e.g. from a piano transcription
+6. Scoring and practice history
+7. Optional local AI helpers (Ollama), e.g. a theory tutor that explains any symbol in the score

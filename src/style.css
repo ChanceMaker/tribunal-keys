@@ -10,6 +10,10 @@
   --paper: #f7f3ea;
   --warn: #e0a43a;
   --error: #ef6b5b;
+  /* Song mode: keys to play next, by hand, and wrong notes. */
+  --right-hand: #22a06b;
+  --left-hand: #d9822b;
+  --wrong: #e5484d;
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -55,13 +59,30 @@ body {
   letter-spacing: 0.01em;
 }
 
-.brand .mode {
-  font-weight: 500;
-  font-size: 13px;
-  color: var(--muted);
+.modes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--panel-edge);
   border-radius: 999px;
-  padding: 2px 10px;
+}
+
+.modes button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 14px;
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.modes button[aria-selected='true'] {
+  color: #fff;
+  background: var(--accent);
 }
 
 .controls {
@@ -423,6 +444,27 @@ select {
   pointer-events: none;
 }
 
+/* Song mode: the next keys to play, coloured by hand, and a red flash on a wrong note. */
+.key.target-right {
+  fill: var(--right-hand);
+}
+
+.key.target-left {
+  fill: var(--left-hand);
+}
+
+.key.wrong {
+  fill: var(--wrong);
+}
+
+.key-label.target-right {
+  fill: #5fd49e;
+}
+
+.key-label.target-left {
+  fill: #f0a95e;
+}
+
 /* Labels on a key that's lit up switch to white so they stay readable on the blue. */
 .c-label.on-lit-key,
 .white-letter.on-lit-key,
@@ -436,6 +478,129 @@ select {
   color: var(--muted);
 }
 
+/* ---------- Song mode ---------- */
+
+.song {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 18px 14px;
+  min-height: 0;
+}
+
+.song[hidden],
+.stage[hidden] {
+  display: none;
+}
+
+.song-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.song-steps {
+  display: flex;
+  gap: 6px;
+}
+
+.btn {
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 8px;
+  padding: 7px 12px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  border-color: #454a55;
+}
+
+.song:not(.has-song) .song-steps {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-left: 6px;
+}
+
+.swatch.right {
+  background: var(--right-hand);
+}
+
+.swatch.left {
+  background: var(--left-hand);
+}
+
+.swatch.you {
+  background: var(--accent);
+}
+
+.song-progress {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.song-progress.done {
+  color: #4cd964;
+  font-weight: 600;
+}
+
+.score-wrap {
+  flex: 1;
+  position: relative;
+  display: block;
+  overflow: auto;
+  min-height: 200px;
+}
+
+.score {
+  min-height: 100%;
+  padding: 4px 8px;
+}
+
+.score-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #6b665e;
+}
+
+.score-message[hidden] {
+  display: none;
+}
+
+.song.dragging .score-wrap {
+  outline: 3px dashed var(--accent);
+  outline-offset: -10px;
+}
+
 /* Narrow screens and tablets in portrait: stack the readout above the staff. */
 @media (max-width: 820px) {
   .stage {
@@ -447,5 +612,11 @@ select {
   }
   .hint {
     display: none;
+  }
+  .legend {
+    display: none;
+  }
+  .song {
+    padding: 10px 12px 12px;
   }
 }
