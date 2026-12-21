@@ -11,6 +11,8 @@ export type MidiStatus = 'insecure' | 'unsupported' | 'denied' | 'ready';
 
 export interface MidiInputCallbacks {
   onEvent(sourceId: string, event: MidiEvent): void;
+  /** Every message exactly as received, including ones the app ignores (for the MIDI monitor). */
+  onRaw?(sourceId: string, data: Uint8Array): void;
   /** Called with the current list whenever a device is plugged in or removed. */
   onDevicesChanged(inputs: InputInfo[]): void;
   /** A source stopped being listened to (unplugged or deselected); its held notes should be dropped. */
@@ -71,6 +73,7 @@ export class MidiInputManager {
           // Assigning onmidimessage opens the port.
           input.onmidimessage = (msg) => {
             if (!msg.data) return;
+            this.callbacks.onRaw?.(input.id, msg.data);
             const event = parseMidiMessage(msg.data);
             if (event) this.callbacks.onEvent(input.id, event);
           };

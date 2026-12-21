@@ -6,6 +6,7 @@ import { NoteState } from './midi/note-state';
 import { DEFAULT_KEY, KEYS, pretty, spellMidi } from './music/spelling';
 import { Keyboard } from './ui/keyboard';
 import { Readout } from './ui/readout';
+import { MidiMonitor } from './ui/monitor';
 import { GrandStaff } from './ui/staff';
 
 // ---------- settings ----------
@@ -16,10 +17,11 @@ interface Settings {
   tonic: string;
   showAllNames: boolean;
   sound: boolean;
+  monitor: boolean;
 }
 
 const SETTINGS_KEY = 'tribunal-keys:settings';
-const DEFAULTS: Settings = { inputId: ALL_INPUTS, inputName: '', tonic: DEFAULT_KEY, showAllNames: false, sound: false };
+const DEFAULTS: Settings = { inputId: ALL_INPUTS, inputName: '', tonic: DEFAULT_KEY, showAllNames: false, sound: false, monitor: false };
 
 function loadSettings(): Settings {
   try {
@@ -43,6 +45,8 @@ const inputSelect = $<HTMLSelectElement>('input');
 const keySelect = $<HTMLSelectElement>('key');
 const namesToggle = $<HTMLInputElement>('names');
 const soundToggle = $<HTMLInputElement>('sound');
+const monitorToggle = $<HTMLInputElement>('monitor-toggle');
+const activityEl = $('activity');
 const statusEl = $('status');
 const hintEl = $('hint');
 
@@ -127,13 +131,38 @@ if (settings.sound) {
   window.addEventListener('keydown', unlock);
 }
 
+monitorToggle.checked = settings.monitor;
+monitorToggle.addEventListener('change', () => {
+  settings.monitor = monitorToggle.checked;
+  saveSettings();
+  monitor.setVisible(settings.monitor);
+});
+
 // ---------- MIDI ----------
+
+const monitor = new MidiMonitor($('monitor'));
+monitor.setVisible(settings.monitor);
+
+let activityTimer = 0;
+/** Blink the "MIDI in" light and name the device, so you can see at a glance that data is arriving. */
+function showActivity(deviceName: string, status: number): void {
+  if (status === 0xf8 || status === 0xfe) return; // clock / active sensing would keep it lit constantly
+  activityEl.querySelector('[data-device]')!.textContent = deviceName;
+  activityEl.classList.add('on');
+  window.clearTimeout(activityTimer);
+  activityTimer = window.setTimeout(() => activityEl.classList.remove('on'), 150);
+}
 
 let midiStatus: MidiStatus | 'starting' = 'starting';
 let inputs: InputInfo[] = [];
 
 const midi = new MidiInputManager({
   onEvent: (sourceId, event) => state.apply(sourceId, event),
+  onRaw: (sourceId, data) => {
+    const name = inputs.find((i) => i.id === sourceId)?.name ?? sourceId;
+    monitor.record(name, data);
+    showActivity(name, data[0]);
+  },
   onDevicesChanged: (list) => {
     inputs = list;
     fillInputSelect();
