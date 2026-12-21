@@ -36,9 +36,18 @@ Windows reaches it through localhost. Allow MIDI access when the browser asks.
 Other commands: `npm test` runs the unit tests, `npm run build` type-checks and builds a static site
 into `dist/`, and `npm run preview` serves that build.
 
-Browsers only allow MIDI on **https pages or localhost**. To use it on the Android tablet, host
-`dist/` somewhere with https (e.g. GitHub Pages, free), or forward the port over USB with
-`adb reverse tcp:5173 tcp:5173` and open `http://localhost:5173` on the tablet.
+Browsers only allow MIDI on **https pages or localhost**. To use it on the Android tablet, open the
+hosted copy (below) in Chrome, or forward the port over USB with `adb reverse tcp:5173 tcp:5173` and
+open `http://localhost:5173` on the tablet.
+
+### Hosting on GitHub Pages
+
+`.github/workflows/deploy.yml` tests, builds and publishes the app on every push to `main`. One-time
+setup: in the GitHub repo, open **Settings → Pages** and set **Source** to **GitHub Actions**. The site
+appears at `https://<user>.github.io/<repo>/`.
+
+The hosted page only delivers the files. The app runs on whichever device opens it and reads that
+device's own MIDI inputs, so there is no network delay while playing.
 
 ## Using it with Bitwig
 
