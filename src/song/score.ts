@@ -46,6 +46,14 @@ export class ScoreView {
     };
   }
 
+  /** Takes the score off the page. */
+  clear(): void {
+    this.loaded = false;
+    this.wanted = 0;
+    this.at = 0;
+    this.osmd?.clear();
+  }
+
   /** Puts the cursor on a step: 0 is the start, the step count means the song is finished. */
   moveTo(index: number): void {
     this.wanted = index;

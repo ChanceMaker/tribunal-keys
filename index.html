@@ -69,8 +69,12 @@
           <span>Song</span>
           <select data-pick></select>
         </label>
-        <button type="button" class="btn" data-open>Open file…</button>
-        <input type="file" data-file accept=".musicxml,.xml,.mxl,.mid,.midi" hidden />
+        <div class="song-files">
+          <button type="button" class="btn" data-folder hidden>Song folder…</button>
+          <button type="button" class="btn" data-add title="Add MusicXML files. They’re kept in this browser.">Add files…</button>
+          <button type="button" class="btn" data-remove hidden>Remove</button>
+        </div>
+        <input type="file" data-file accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz" multiple hidden />
         <label class="field">
           <span>Practise</span>
           <select data-hands>
@@ -89,6 +93,10 @@
           <span class="swatch you"></span>You
         </div>
         <div class="song-progress" data-progress aria-live="polite"></div>
+      </div>
+      <div class="song-notice" data-notice role="status" hidden>
+        <span data-notice-text></span>
+        <button type="button" class="notice-close" data-notice-close aria-label="Close">✕</button>
       </div>
       <section class="paper score-wrap">
         <div class="score" data-score></div>

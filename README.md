@@ -29,9 +29,18 @@ sustain pedal.
 
 ## Song mode
 
-Switch to **Song** at the top to practise a piece. Pick one of the free beginner songs, or open your own
-**MusicXML** file (`.musicxml`, `.xml` or compressed `.mxl`; from MuseScore use **File → Export →
-MusicXML**). You can also drop a file onto the page. The file stays on your device.
+Switch to **Song** at the top to practise a piece. Pick one of the free beginner songs, or use your own
+**MusicXML** files (`.musicxml`, `.xml` or compressed `.mxl`; from MuseScore use **File → Export →
+MusicXML**). Your songs stay on your device.
+
+- **Song folder** (Chrome and Edge, on a PC or Android): press **Song folder…** once and choose the
+  folder you keep your songs in, for example a new `Tribunal Keys songs` folder in Documents. Every
+  MusicXML file in it, and in its subfolders, is listed in the Song menu, and songs you add to the
+  folder show up when you come back to the app. Chrome may ask on a later visit whether the app can still
+  read the folder: press **Reconnect folder** (choose "Allow on every visit" to stop it asking). PDFs,
+  MuseScore and MIDI files in the folder are pointed out so you can export them as MusicXML.
+- **Add files…** (any browser) keeps copies of songs in the browser, under "Added songs". Dropping files
+  onto the page does the same. **Remove** takes an added song out again.
 
 - A blue cursor marks where you are in the score, and the keys to play next light up: **green for the
   right hand, orange for the left**, with their names above them.
@@ -105,7 +114,8 @@ src/
   input/qwerty.ts      computer-keyboard piano
   song/practice.ts     wait mode: which keys each step needs, right/wrong notes, hand choice
   song/score.ts        sheet music and cursor (uses OpenSheetMusicDisplay, loaded only in Song mode)
-  song/song-mode.ts    the Song mode controls: open, pick hands, restart, back, skip
+  song/song-mode.ts    the Song mode controls: song menu, pick hands, restart, back, skip
+  song/my-songs.ts     your songs: the song folder, and songs added to the browser
   song/library.ts      the built-in songs, stored in public/songs/
   main.ts              wires it all together, saves settings in localStorage
 ```
