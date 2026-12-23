@@ -24,6 +24,24 @@ export interface SongStep {
 
 export type NoteResult = 'correct' | 'wrong' | 'ignored';
 
+/** A full-size piano's keys, A0 to C8. */
+const LOWEST_KEY = 21;
+const HIGHEST_KEY = 108;
+
+/**
+ * The song moved up or down by some half steps (12 is an octave), like transposing in a DAW. Notes that
+ * would land past either end of the keyboard are left out, so the song never waits for a key that isn't there.
+ */
+export function transposeSteps(steps: SongStep[], semitones: number): SongStep[] {
+  if (semitones === 0) return steps;
+  return steps.map((step) => ({
+    ...step,
+    notes: step.notes
+      .map((note) => ({ ...note, midi: note.midi + semitones }))
+      .filter((note) => note.midi >= LOWEST_KEY && note.midi <= HIGHEST_KEY),
+  }));
+}
+
 export class WaitMode {
   private index = 0;
   /** Keys of the current step already struck. */

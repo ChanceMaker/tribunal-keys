@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WaitMode, type SongStep } from './practice';
+import { transposeSteps, WaitMode, type SongStep } from './practice';
 
 const R = (midi: number) => ({ midi, hand: 'right' as const, seconds: 0.5 });
 const L = (midi: number) => ({ midi, hand: 'left' as const, seconds: 0.5 });
@@ -95,5 +95,31 @@ describe('WaitMode', () => {
     expect(wait.finished).toBe(true);
     expect(wait.remaining()).toEqual([]);
     expect(wait.bar).toBe(2);
+  });
+});
+
+describe('transposeSteps', () => {
+  const song = [step(1, R(60), L(48)), step(2, R(64))];
+
+  it('moves every note up or down by half steps', () => {
+    expect(transposeSteps(song, 2).map((s) => s.notes.map((n) => n.midi))).toEqual([[62, 50], [66]]);
+    expect(transposeSteps(song, -12).map((s) => s.notes.map((n) => n.midi))).toEqual([[48, 36], [52]]);
+  });
+
+  it('keeps hands, bars and timing, and leaves the original alone', () => {
+    const up = transposeSteps(song, 1);
+    expect(up[0].notes[1]).toEqual({ midi: 49, hand: 'left', seconds: 0.5 });
+    expect(up[1].bar).toBe(2);
+    expect(song[0].notes[0].midi).toBe(60);
+    expect(transposeSteps(song, 0)).toBe(song);
+  });
+
+  it('leaves out notes that would fall off the keyboard, so the song does not get stuck', () => {
+    const low = transposeSteps([step(1, L(22), R(60)), step(2, L(21))], -2);
+    expect(low.map((s) => s.notes.map((n) => n.midi))).toEqual([[58], []]);
+    const wait = new WaitMode(low);
+    wait.noteOn(58);
+    expect(wait.finished).toBe(true);
+    expect(transposeSteps([step(1, R(107))], 2)[0].notes).toEqual([]);
   });
 });

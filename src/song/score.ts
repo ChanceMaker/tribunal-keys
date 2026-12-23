@@ -27,14 +27,16 @@ export class ScoreView {
   }
 
   /**
-   * Reads and draws a MusicXML file (text, or a compressed .mxl as a Blob) and lists its steps.
+   * Reads and draws a MusicXML file (text, or a compressed .mxl as a Blob) and lists its steps, drawn
+   * moved up or down by `transpose` half steps. The steps keep the pitches as written.
    * Call it while the score is on screen: the cursor only exists once the score has been drawn.
    */
-  async load(content: string | Blob, fallbackTitle: string): Promise<LoadedSong> {
+  async load(content: string | Blob, fallbackTitle: string, transpose = 0): Promise<LoadedSong> {
     const osmd = await this.instance();
     this.loaded = false;
     this.wanted = 0;
     await osmd.load(content, fallbackTitle);
+    await this.applyTranspose(osmd, transpose);
     this.loaded = true;
     this.render();
     const steps = this.readSteps(osmd);
@@ -44,6 +46,24 @@ export class ScoreView {
       steps,
       lastBar: measures[measures.length - 1]?.MeasureNumber ?? measures.length,
     };
+  }
+
+  /** Draws the score moved up or down by some half steps, key signature included. */
+  async setTranspose(semitones: number): Promise<void> {
+    const osmd = this.osmd;
+    if (!osmd || !this.loaded) return;
+    const sheet = osmd.Sheet;
+    await this.applyTranspose(osmd, semitones);
+    if (osmd.Sheet === sheet) this.render(); // unless another song was opened meanwhile
+  }
+
+  private async applyTranspose(osmd: OpenSheetMusicDisplay, semitones: number): Promise<void> {
+    const sheet = osmd.Sheet;
+    if (semitones !== 0 && !osmd.TransposeCalculator) {
+      const { TransposeCalculator } = await import('opensheetmusicdisplay');
+      osmd.TransposeCalculator = new TransposeCalculator();
+    }
+    sheet.Transpose = semitones; // applied by the next render()
   }
 
   /** Takes the score off the page. */
@@ -145,7 +165,9 @@ export class ScoreView {
           if (note.isRest() || note.IsCueNote || !note.PrintObject) continue;
           if (note.NoteTie && note.NoteTie.StartNote !== note) continue; // tied over: keep holding, don't strike again
           const length = (note.NoteTie?.Duration ?? note.Length).RealValue;
-          notes.push({ midi: midiOf(note.halfTone), hand, seconds: length * secondsPerWhole(bpm) });
+          // Note.Pitch is as written; note.halfTone is changed to the transposed pitch once a transposed score is drawn.
+          const halfTone = note.Pitch?.getHalfTone() ?? note.halfTone;
+          notes.push({ midi: midiOf(halfTone), hand, seconds: length * secondsPerWhole(bpm) });
         }
       }
       steps.push({ notes, bar: iterator.CurrentMeasure?.MeasureNumber ?? 0, time });

@@ -14,7 +14,7 @@ import {
   type SavedSong,
 } from './my-songs';
 import { distinct, Player, type NoteOutput } from './player';
-import { WaitMode, type HandChoice, type NoteResult, type SongNote } from './practice';
+import { transposeSteps, WaitMode, type HandChoice, type NoteResult, type SongNote, type SongStep } from './practice';
 import { ScoreView, type LoadedSong } from './score';
 
 const STATE_KEY = 'tribunal-keys:song';
@@ -32,10 +32,14 @@ interface SavedState {
   speed: number;
   /** What Play plays on: the built-in sound or a MIDI output (by id, with its name for when it's unplugged). */
   output: { id: string; name: string };
+  /** Half steps each song is moved up or down, by song (see refValue); songs not listed are as written. */
+  transpose: Record<string, number>;
 }
 
 export const BUILT_IN_SOUND = 'built-in';
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25];
+/** Transpose goes up to an octave either way. */
+const MAX_TRANSPOSE = 12;
 
 /** Where songs can be played. */
 export interface SongSound {
@@ -53,6 +57,10 @@ type Folder =
 export class SongMode {
   private readonly score: ScoreView;
   private song: LoadedSong | null = null;
+  /** The song's steps as practised and played: transposed when the song is. */
+  private steps: SongStep[] = [];
+  /** Half steps the open song is moved up or down. */
+  private transpose = 0;
   private practice: WaitMode | null = null;
   private player: Player | null = null;
   /** While playing: the step being played. */
@@ -76,6 +84,7 @@ export class SongMode {
   private readonly folderButton: HTMLButtonElement;
   private readonly removeButton: HTMLButtonElement;
   private readonly hands: HTMLSelectElement;
+  private readonly transposePicker: HTMLSelectElement;
   private readonly playButton: HTMLButtonElement;
   private readonly speed: HTMLSelectElement;
   private readonly outputPicker: HTMLSelectElement;
@@ -95,6 +104,7 @@ export class SongMode {
     this.folderButton = $('[data-folder]');
     this.removeButton = $('[data-remove]');
     this.hands = $('[data-hands]');
+    this.transposePicker = $('[data-transpose]');
     this.playButton = $('[data-play]');
     this.speed = $('[data-speed]');
     this.outputPicker = $('[data-output]');
@@ -129,6 +139,10 @@ export class SongMode {
       this.practice?.setHands(this.saved.hands);
       this.afterMove();
     });
+
+    for (let n = -MAX_TRANSPOSE; n <= MAX_TRANSPOSE; n++) this.transposePicker.add(new Option(transposeLabel(n), String(n)));
+    this.transposePicker.value = '0';
+    this.transposePicker.addEventListener('change', () => void this.changeTranspose(Number(this.transposePicker.value)));
 
     this.playButton.addEventListener('click', () => void this.togglePlay());
     for (const speed of SPEEDS) this.speed.add(new Option(`${Math.round(speed * 100)}%`, String(speed)));
@@ -218,7 +232,7 @@ export class SongMode {
 
   /** The keys to play next, for the on-screen keyboard; while playing, the keys being played. */
   targets(): SongNote[] {
-    if (this.player?.playing && this.song && this.playingStep >= 0) return distinct(this.song.steps[this.playingStep].notes);
+    if (this.player?.playing && this.playingStep >= 0) return distinct(this.steps[this.playingStep]?.notes ?? []);
     return this.practice?.remaining() ?? [];
   }
 
@@ -227,6 +241,35 @@ export class SongMode {
     this.stopPlaying();
     change(this.practice);
     this.afterMove();
+  }
+
+  /** Moves the whole song up or down by some half steps: the score, the keys to play and playback. */
+  private async changeTranspose(semitones: number): Promise<void> {
+    const song = this.song;
+    const ref = this.current;
+    if (!song || !ref || !this.practice) return;
+    this.stopPlaying();
+    const { position, mistakes } = this.practice;
+    this.transpose = semitones;
+    const key = refValue(ref);
+    if (semitones === 0) delete this.saved.transpose[key];
+    else this.saved.transpose[key] = semitones;
+    saveState(this.saved);
+    this.useSteps(transposeSteps(song.steps, semitones), position, mistakes);
+    this.update();
+    this.onChange();
+    await this.score.setTranspose(semitones);
+  }
+
+  /** Starts practising and playing a set of steps, carrying on from a position. */
+  private useSteps(steps: SongStep[], position = 0, mistakes = 0): WaitMode {
+    const practice = new WaitMode(steps, this.saved.hands);
+    practice.mistakes = mistakes;
+    if (position > 0) practice.moveTo(position);
+    this.steps = steps;
+    this.practice = practice;
+    this.player = new Player(steps, { onStep: (i) => this.onPlayStep(i), onEnd: () => this.onPlayEnd() });
+    return practice;
   }
 
   // ---------- Playing the song ----------
@@ -439,6 +482,7 @@ export class SongMode {
       this.notify('Couldn’t remove it. Please try again.');
       return;
     }
+    delete this.saved.transpose[refValue(ref)];
     this.loadToken++;
     this.player?.stop();
     this.player = null;
@@ -573,9 +617,10 @@ export class SongMode {
     this.current = ref;
     this.update();
     this.onChange();
+    const transpose = this.saved.transpose[refValue(ref)] ?? 0;
     let song: LoadedSong;
     try {
-      song = await this.score.load(content, title);
+      song = await this.score.load(content, title, transpose);
     } catch {
       if (token !== this.loadToken) return false;
       this.song = null;
@@ -590,9 +635,9 @@ export class SongMode {
     }
     if (token !== this.loadToken) return false;
     this.song = song;
-    this.practice = new WaitMode(song.steps, this.saved.hands);
-    this.player = new Player(song.steps, { onStep: (i) => this.onPlayStep(i), onEnd: () => this.onPlayEnd() });
-    this.score.moveTo(this.practice.position);
+    this.transpose = transpose;
+    const practice = this.useSteps(transposeSteps(song.steps, transpose));
+    this.score.moveTo(practice.position);
     this.setMessage('');
     this.notify('');
     this.saved.last = ref;
@@ -661,6 +706,8 @@ export class SongMode {
     this.root.classList.toggle('has-song', practice !== null);
     this.root.classList.toggle('playing', playing);
     this.playButton.disabled = !practice;
+    this.transposePicker.disabled = !practice;
+    this.transposePicker.value = String(practice ? this.transpose : 0);
     this.playButton.textContent = playing ? '■ Stop' : '▶ Play';
     this.playButton.setAttribute('aria-pressed', String(playing));
     if (!practice || !song) {
@@ -686,6 +733,14 @@ export class SongMode {
       ? `Finished! ${practice.mistakes === 0 ? 'No wrong notes.' : `${wrong}.`} Press Restart to play it again.`
       : `Bar ${practice.bar} of ${song.lastBar} · ${wrong}`;
   }
+}
+
+/** "−12 · octave down", "−1", "0 · as written", "+1", "+12 · octave up" */
+function transposeLabel(semitones: number): string {
+  if (semitones === 0) return '0 · as written';
+  const label = `${semitones > 0 ? '+' : '−'}${Math.abs(semitones)}`;
+  if (Math.abs(semitones) === 12) return `${label} · octave ${semitones > 0 ? 'up' : 'down'}`;
+  return label;
 }
 
 function refValue(ref: SongRef): string {
@@ -747,12 +802,13 @@ function shortList(items: string[]): string {
 }
 
 function loadState(): SavedState {
-  const fallback: SavedState = { hands: 'both', last: null, speed: 1, output: { id: BUILT_IN_SOUND, name: '' } };
+  const fallback: SavedState = { hands: 'both', last: null, speed: 1, output: { id: BUILT_IN_SOUND, name: '' }, transpose: {} };
   try {
     const saved = { ...fallback, ...JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}') } as SavedState;
     if (!['both', 'right', 'left'].includes(saved.hands)) saved.hands = 'both';
     if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
     if (typeof saved.output?.id !== 'string') saved.output = fallback.output;
+    if (typeof saved.transpose !== 'object' || saved.transpose === null) saved.transpose = {};
     return saved;
   } catch {
     return fallback;

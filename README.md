@@ -47,6 +47,10 @@ MusicXML**). Your songs stay on your device.
 - **Wait mode:** the song waits until you've played the right notes, then moves on. Chords can be
   played in any order. Wrong notes flash red and are counted.
 - **Practise** one hand at a time: the other hand's notes are skipped.
+- **Transpose** moves the whole song up or down in half steps, up to an octave either way, like
+  transposing in a DAW: handy when a recording you're playing along with is in another key. The score
+  (key signature included), the keys to play and playback all move together, and each song remembers
+  its setting.
 - **Restart**, step **back** or **skip** a step. Your last song and hand choice are remembered.
 - **Play** to hear the song at its tempo, or slower or faster with **Speed** (50% to 125%). The cursor and
   the keys follow along. It starts where the cursor is; **Stop** and practise carries on from there, and
