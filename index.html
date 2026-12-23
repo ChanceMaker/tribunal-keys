@@ -83,6 +83,17 @@
             <option value="left">Left hand</option>
           </select>
         </label>
+        <div class="song-play">
+          <button type="button" class="btn play" data-play aria-pressed="false" title="Hear the song played through">▶ Play</button>
+          <label class="field">
+            <span>Speed</span>
+            <select data-speed></select>
+          </label>
+          <label class="field">
+            <span>Play on</span>
+            <select data-output title="The built-in sound, or a synth connected by MIDI"></select>
+          </label>
+        </div>
         <div class="song-steps">
           <button type="button" class="btn" data-restart>Restart</button>
           <button type="button" class="btn" data-back title="Back one step" aria-label="Back one step">◀</button>

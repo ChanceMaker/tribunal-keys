@@ -13,6 +13,7 @@ import {
   type FolderScan,
   type SavedSong,
 } from './my-songs';
+import { distinct, Player, type NoteOutput } from './player';
 import { WaitMode, type HandChoice, type NoteResult, type SongNote } from './practice';
 import { ScoreView, type LoadedSong } from './score';
 
@@ -27,6 +28,19 @@ interface SavedState {
   hands: HandChoice;
   /** The song you had open. `{ kind: 'file' }` comes from earlier versions. */
   last: SongRef | { kind: 'file' } | null;
+  /** Playback speed: 1 is the score's tempo. */
+  speed: number;
+  /** What Play plays on: the built-in sound or a MIDI output (by id, with its name for when it's unplugged). */
+  output: { id: string; name: string };
+}
+
+export const BUILT_IN_SOUND = 'built-in';
+const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25];
+
+/** Where songs can be played. */
+export interface SongSound {
+  /** Gets an output ready: BUILT_IN_SOUND or a MIDI output's id. Call it from a click. Null if it can't play. */
+  open(id: string): Promise<NoteOutput | null>;
 }
 
 type Folder =
@@ -40,6 +54,12 @@ export class SongMode {
   private readonly score: ScoreView;
   private song: LoadedSong | null = null;
   private practice: WaitMode | null = null;
+  private player: Player | null = null;
+  /** While playing: the step being played. */
+  private playingStep = -1;
+  /** Where Play was pressed; the cursor goes back there when the song has played to the end. */
+  private playFrom = 0;
+  private outputs: { id: string; name: string }[] = [];
   /** The song picked last, even if it couldn't be read (so a broken added file can still be removed). */
   private current: SongRef | null = null;
   private saved: SavedState;
@@ -56,6 +76,9 @@ export class SongMode {
   private readonly folderButton: HTMLButtonElement;
   private readonly removeButton: HTMLButtonElement;
   private readonly hands: HTMLSelectElement;
+  private readonly playButton: HTMLButtonElement;
+  private readonly speed: HTMLSelectElement;
+  private readonly outputPicker: HTMLSelectElement;
   private readonly progress: HTMLElement;
   private readonly message: HTMLElement;
   private readonly notice: HTMLElement;
@@ -64,6 +87,7 @@ export class SongMode {
   constructor(
     private readonly root: HTMLElement,
     private readonly onChange: () => void,
+    private readonly sound: SongSound,
   ) {
     const $ = <T extends HTMLElement>(selector: string) => root.querySelector(selector) as T;
     this.picker = $('[data-pick]');
@@ -71,6 +95,9 @@ export class SongMode {
     this.folderButton = $('[data-folder]');
     this.removeButton = $('[data-remove]');
     this.hands = $('[data-hands]');
+    this.playButton = $('[data-play]');
+    this.speed = $('[data-speed]');
+    this.outputPicker = $('[data-output]');
     this.progress = $('[data-progress]');
     this.message = $('[data-message]');
     this.notice = $('[data-notice]');
@@ -96,10 +123,31 @@ export class SongMode {
 
     this.hands.value = this.saved.hands;
     this.hands.addEventListener('change', () => {
+      this.stopPlaying();
       this.saved.hands = this.hands.value as HandChoice;
       saveState(this.saved);
       this.practice?.setHands(this.saved.hands);
       this.afterMove();
+    });
+
+    this.playButton.addEventListener('click', () => void this.togglePlay());
+    for (const speed of SPEEDS) this.speed.add(new Option(`${Math.round(speed * 100)}%`, String(speed)));
+    this.speed.value = String(this.saved.speed);
+    this.speed.addEventListener('change', () => {
+      this.saved.speed = Number(this.speed.value);
+      saveState(this.saved);
+      this.player?.setSpeed(this.saved.speed);
+    });
+    this.setOutputs([]);
+    this.outputPicker.addEventListener('change', () => {
+      this.stopPlaying();
+      const id = this.outputPicker.value;
+      this.saved.output = { id, name: this.outputs.find((o) => o.id === id)?.name ?? '' };
+      saveState(this.saved);
+    });
+    // Timers barely run in a hidden tab, so playing would stumble: stop instead.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') this.stopPlaying();
     });
 
     $('[data-restart]').addEventListener('click', () => this.act((p) => p.restart()));
@@ -140,23 +188,94 @@ export class SongMode {
     });
   }
 
+  /** Call when Song mode goes off screen. */
+  deactivate(): void {
+    this.stopPlaying();
+  }
+
+  /** The MIDI outputs Play can use, e.g. a synth. Called whenever devices are plugged in or out. */
+  setOutputs(outputs: { id: string; name: string }[]): void {
+    this.outputs = outputs;
+    const picker = this.outputPicker;
+    picker.replaceChildren(new Option('Built-in sound', BUILT_IN_SOUND));
+    for (const output of outputs) picker.add(new Option(output.name, output.id));
+    const saved = this.saved.output;
+    if (saved.id !== BUILT_IN_SOUND && !outputs.some((o) => o.id === saved.id)) {
+      // Keep a saved synth selected while it's unplugged.
+      picker.add(new Option(`${saved.name || 'Saved device'} (not connected)`, saved.id));
+    }
+    picker.value = saved.id;
+  }
+
   /** A key was struck on any input. */
   noteOn(midi: number): NoteResult {
-    if (!this.practice) return 'ignored';
+    if (!this.practice || this.player?.playing) return 'ignored';
     const before = this.practice.position;
     const result = this.practice.noteOn(midi);
     if (this.practice.position !== before || result === 'wrong') this.afterMove();
     return result;
   }
 
-  /** The keys to play next, for the on-screen keyboard. */
+  /** The keys to play next, for the on-screen keyboard; while playing, the keys being played. */
   targets(): SongNote[] {
+    if (this.player?.playing && this.song && this.playingStep >= 0) return distinct(this.song.steps[this.playingStep].notes);
     return this.practice?.remaining() ?? [];
   }
 
   private act(change: (practice: WaitMode) => void): void {
     if (!this.practice) return;
+    this.stopPlaying();
     change(this.practice);
+    this.afterMove();
+  }
+
+  // ---------- Playing the song ----------
+
+  private async togglePlay(): Promise<void> {
+    if (this.player?.playing) {
+      this.stopPlaying();
+      return;
+    }
+    const player = this.player;
+    if (!player || !this.practice) return;
+    const id = this.outputPicker.value || BUILT_IN_SOUND;
+    const output = await this.sound.open(id);
+    if (player !== this.player || !this.practice) return; // another song was opened meanwhile
+    if (!output) {
+      this.notify(
+        id === BUILT_IN_SOUND
+          ? 'The browser didn’t let the app make a sound. Click the page, then press Play again.'
+          : 'That MIDI device isn’t connected. Plug it in or pick another under “Play on”.',
+      );
+      return;
+    }
+    this.playFrom = this.practice.finished ? 0 : this.practice.position;
+    this.playingStep = this.playFrom;
+    player.play(this.playFrom, this.saved.speed, output);
+    this.update();
+    this.onChange();
+  }
+
+  /** Stops playing; practice carries on from where it stopped. */
+  private stopPlaying(): void {
+    if (!this.player?.playing) return;
+    this.player.stop();
+    const at = this.playingStep;
+    this.playingStep = -1;
+    if (at >= 0) this.practice?.moveTo(at);
+    this.afterMove();
+  }
+
+  private onPlayStep(index: number): void {
+    this.playingStep = index;
+    this.score.moveTo(index);
+    this.update();
+    this.onChange();
+  }
+
+  private onPlayEnd(): void {
+    this.playingStep = -1;
+    this.practice?.moveTo(this.playFrom);
     this.afterMove();
   }
 
@@ -321,6 +440,9 @@ export class SongMode {
       return;
     }
     this.loadToken++;
+    this.player?.stop();
+    this.player = null;
+    this.playingStep = -1;
     this.score.clear();
     this.song = null;
     this.practice = null;
@@ -444,6 +566,9 @@ export class SongMode {
   /** Draws a song and starts practising it. Returns false if the file couldn't be read. */
   private async show(content: string | Blob, title: string, ref: SongRef, token = ++this.loadToken): Promise<boolean> {
     this.setMessage(`Opening ${title}…`);
+    this.player?.stop();
+    this.player = null;
+    this.playingStep = -1;
     this.practice = null;
     this.current = ref;
     this.update();
@@ -466,6 +591,7 @@ export class SongMode {
     if (token !== this.loadToken) return false;
     this.song = song;
     this.practice = new WaitMode(song.steps, this.saved.hands);
+    this.player = new Player(song.steps, { onStep: (i) => this.onPlayStep(i), onEnd: () => this.onPlayEnd() });
     this.score.moveTo(this.practice.position);
     this.setMessage('');
     this.notify('');
@@ -531,7 +657,12 @@ export class SongMode {
   private update(): void {
     const practice = this.practice;
     const song = this.song;
+    const playing = this.player?.playing === true;
     this.root.classList.toggle('has-song', practice !== null);
+    this.root.classList.toggle('playing', playing);
+    this.playButton.disabled = !practice;
+    this.playButton.textContent = playing ? '■ Stop' : '▶ Play';
+    this.playButton.setAttribute('aria-pressed', String(playing));
     if (!practice || !song) {
       this.progress.textContent = '';
       if (!this.message.textContent) {
@@ -541,6 +672,12 @@ export class SongMode {
             : 'Pick a song from the Song menu, or press “Add files…” to add your own MusicXML files (they’re kept in this browser). You can also drop files here.',
         );
       }
+      return;
+    }
+    if (playing) {
+      const bar = song.steps[Math.max(0, this.playingStep)]?.bar ?? practice.bar;
+      this.progress.classList.remove('done');
+      this.progress.textContent = `Playing · bar ${bar} of ${song.lastBar}`;
       return;
     }
     const wrong = `${practice.mistakes} wrong note${practice.mistakes === 1 ? '' : 's'}`;
@@ -610,10 +747,12 @@ function shortList(items: string[]): string {
 }
 
 function loadState(): SavedState {
-  const fallback: SavedState = { hands: 'both', last: null };
+  const fallback: SavedState = { hands: 'both', last: null, speed: 1, output: { id: BUILT_IN_SOUND, name: '' } };
   try {
     const saved = { ...fallback, ...JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}') } as SavedState;
     if (!['both', 'right', 'left'].includes(saved.hands)) saved.hands = 'both';
+    if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
+    if (typeof saved.output?.id !== 'string') saved.output = fallback.output;
     return saved;
   } catch {
     return fallback;

@@ -48,6 +48,11 @@ MusicXML**). Your songs stay on your device.
   played in any order. Wrong notes flash red and are counted.
 - **Practise** one hand at a time: the other hand's notes are skipped.
 - **Restart**, step **back** or **skip** a step. Your last song and hand choice are remembered.
+- **Play** to hear the song at its tempo, or slower or faster with **Speed** (50% to 125%). The cursor and
+  the keys follow along. It starts where the cursor is; **Stop** and practise carries on from there, and
+  once it has played to the end the cursor goes back to where you pressed Play. **Play on** picks the
+  sound: the built-in one, or a synth connected over MIDI (it plays on MIDI channel 1). Scores without a
+  tempo mark play at ♩ = 100, and repeats are followed.
 
 The app reads the piano part's upper staff as the right hand and the lower staff as the left (also when
 a file splits the piano into two parts). Grace notes and tied-over notes aren't waited on. MIDI files
@@ -103,17 +108,18 @@ Windows 11's MIDI system (Windows MIDI Services) lets several apps open the same
 src/
   midi/parse.ts        raw MIDI bytes -> note on/off, sustain pedal, all-notes-off
   midi/note-state.ts   which notes are held or sustained, per device and channel
-  midi/midi-input.ts   Web MIDI permission, device list, hot-plugging
+  midi/midi-input.ts   Web MIDI permission, input and output lists, hot-plugging
   music/spelling.ts    MIDI number -> note name for a key (F# vs Gb), the 15 key signatures
   music/harmony.ts     note / interval / chord naming (uses Tonal)
   ui/keyboard.ts       88-key SVG keyboard, mouse and touch input
   ui/staff.ts          grand staff (uses VexFlow)
   ui/readout.ts        the text panel
   ui/keep-awake.ts     keeps the screen on while you're playing
-  audio/synth.ts       optional built-in sound (Web Audio)
+  audio/synth.ts       built-in sound (Web Audio), for your playing and for song playback
   input/qwerty.ts      computer-keyboard piano
   song/practice.ts     wait mode: which keys each step needs, right/wrong notes, hand choice
   song/score.ts        sheet music and cursor (uses OpenSheetMusicDisplay, loaded only in Song mode)
+  song/player.ts       plays a song through at a set speed, on the built-in sound or a MIDI output
   song/song-mode.ts    the Song mode controls: song menu, pick hands, restart, back, skip
   song/my-songs.ts     your songs: the song folder, and songs added to the browser
   song/library.ts      the built-in songs, stored in public/songs/
@@ -128,7 +134,8 @@ The built-in songs in `public/songs/` are short arrangements written for this ap
 1. ~~Live view~~
 2. ~~Song mode: open a MusicXML file, show the score with a moving cursor~~
 3. ~~Wait mode: the cursor waits until you play the right notes~~
-4. Keyboard zoomed to the song's range (bigger keys on tablets), loop a section, play along at a tempo
-5. MIDI files as falling notes (no sheet music needed), e.g. from a piano transcription
-6. Scoring and practice history
-7. Optional local AI helpers (Ollama), e.g. a theory tutor that explains any symbol in the score
+4. ~~Play the song through at a chosen speed, on the built-in sound or a MIDI synth~~
+5. Play along at a tempo with timing feedback, loop a section, keyboard zoomed to the song's range
+6. MIDI files as falling notes (no sheet music needed), e.g. from a piano transcription
+7. Scoring and practice history
+8. Optional local AI helpers (Ollama), e.g. a theory tutor that explains any symbol in the score

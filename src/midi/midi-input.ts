@@ -15,12 +15,14 @@ export interface MidiInputCallbacks {
   onRaw?(sourceId: string, data: Uint8Array): void;
   /** Called with the current list whenever a device is plugged in or removed. */
   onDevicesChanged(inputs: InputInfo[]): void;
+  /** The same for outputs (devices the app can send notes to, such as a synth). */
+  onOutputsChanged?(outputs: InputInfo[]): void;
   /** A source stopped being listened to (unplugged or deselected); its held notes should be dropped. */
   onSourceDetached(sourceId: string): void;
 }
 
 /**
- * Owns the Web MIDI connection: asks for permission, lists inputs, follows hot-plugging,
+ * Owns the Web MIDI connection: asks for permission, lists inputs and outputs, follows hot-plugging,
  * and forwards parsed messages from the selected input (or all of them).
  */
 export class MidiInputManager {
@@ -60,6 +62,19 @@ export class MidiInputManager {
       .map((input) => ({ id: input.id, name: input.name || 'Unnamed MIDI input' }));
   }
 
+  /** Devices the app can send notes to, such as a synth (for playing songs). */
+  outputs(): InputInfo[] {
+    if (!this.access) return [];
+    return [...this.access.outputs.values()]
+      .filter((output) => output.state === 'connected')
+      .map((output) => ({ id: output.id, name: output.name || 'Unnamed MIDI output' }));
+  }
+
+  output(id: string): MIDIOutput | undefined {
+    const output = this.access?.outputs.get(id);
+    return output?.state === 'connected' ? output : undefined;
+  }
+
   private refresh(): void {
     if (!this.access) return;
     const wanted = new Set<string>();
@@ -88,5 +103,6 @@ export class MidiInputManager {
     for (const id of this.attached) if (!wanted.has(id)) this.callbacks.onSourceDetached(id);
     this.attached = wanted;
     this.callbacks.onDevicesChanged(this.inputs());
+    this.callbacks.onOutputsChanged?.(this.outputs());
   }
 }

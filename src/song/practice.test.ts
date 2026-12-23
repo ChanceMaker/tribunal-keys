@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { WaitMode, type SongStep } from './practice';
 
-const R = (midi: number) => ({ midi, hand: 'right' as const });
-const L = (midi: number) => ({ midi, hand: 'left' as const });
-const step = (bar: number, ...notes: SongStep['notes']): SongStep => ({ bar, notes });
+const R = (midi: number) => ({ midi, hand: 'right' as const, seconds: 0.5 });
+const L = (midi: number) => ({ midi, hand: 'left' as const, seconds: 0.5 });
+const step = (bar: number, ...notes: SongStep['notes']): SongStep => ({ bar, notes, time: 0 });
 
 describe('WaitMode', () => {
   it('waits for each note in turn', () => {
@@ -76,6 +76,18 @@ describe('WaitMode', () => {
     expect(wait.position).toBe(0);
     wait.restart();
     expect(wait.mistakes).toBe(0);
+  });
+
+  it('carries on from a given step, passing over empty ones', () => {
+    const wait = new WaitMode([step(1, R(60)), step(1), step(2, R(62)), step(2, L(48))], 'right');
+    wait.noteOn(70);
+    wait.moveTo(1);
+    expect(wait.position).toBe(2);
+    expect(wait.mistakes).toBe(1); // moving doesn't reset the count
+    wait.moveTo(3); // left hand only: nothing for the right hand from here
+    expect(wait.finished).toBe(true);
+    wait.moveTo(99);
+    expect(wait.position).toBe(4);
   });
 
   it('is finished at once for a song with nothing to play', () => {

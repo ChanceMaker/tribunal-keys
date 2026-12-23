@@ -507,6 +507,31 @@ select {
   gap: 6px;
 }
 
+.song-play {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.song .song-play [data-output] {
+  max-width: 200px;
+}
+
+.btn.play {
+  min-width: 84px;
+  font-weight: 600;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.song.playing .btn.play {
+  border-color: var(--accent);
+  background: var(--accent-deep);
+}
+
 .song .field select {
   max-width: min(340px, 70vw);
 }

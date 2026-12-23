@@ -9,6 +9,8 @@ export type HandChoice = 'both' | Hand;
 export interface SongNote {
   midi: number;
   hand: Hand;
+  /** How long it sounds, in seconds at the score's tempo (a tied note counts with what it's tied to). */
+  seconds: number;
 }
 
 /** Everything that starts at one moment in the score: a note, a chord, or both hands together. */
@@ -16,6 +18,8 @@ export interface SongStep {
   notes: SongNote[];
   /** The bar (measure) number as printed in the score. */
   bar: number;
+  /** When it starts, in seconds from the beginning at the score's tempo. */
+  time: number;
 }
 
 export type NoteResult = 'correct' | 'wrong' | 'ignored';
@@ -75,6 +79,11 @@ export class WaitMode {
   /** Move on without playing the current step. */
   skip(): void {
     if (!this.finished) this.goTo(this.index + 1);
+  }
+
+  /** Carry on from a step (or the next one with something to play), e.g. where playback stopped. */
+  moveTo(index: number): void {
+    this.goTo(index);
   }
 
   /** A key was struck. Correct notes count towards the step; the step completes once all are struck. */

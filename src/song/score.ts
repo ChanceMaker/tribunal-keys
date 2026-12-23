@@ -116,16 +116,26 @@ export class ScoreView {
     this.resizeTimer = window.setTimeout(() => this.render(), 150);
   }
 
-  /** Walks the cursor through the whole song and records which keys each step needs. */
+  /** Walks the cursor through the whole song and records which keys each step needs, and when. */
   private readSteps(osmd: OpenSheetMusicDisplay): SongStep[] {
     const cursor = osmd.cursor;
     const staves = pianoStaves(osmd.Sheet.Instruments);
     const steps: SongStep[] = [];
+    // The cursor follows repeat signs; "enrolled" time counts on through them (in whole notes).
+    let time = 0;
+    let lastBeat = 0;
+    let lastBpm = DEFAULT_BPM;
     cursor.hide();
     cursor.reset();
     while (!cursor.Iterator.EndReached) {
+      const iterator = cursor.Iterator;
+      const beat = iterator.CurrentEnrolledTimestamp.RealValue;
+      const bpm = iterator.CurrentBpm > 0 ? iterator.CurrentBpm : DEFAULT_BPM;
+      time += Math.max(0, beat - lastBeat) * secondsPerWhole(lastBpm);
+      lastBeat = beat;
+      lastBpm = bpm;
       const notes: SongNote[] = [];
-      for (const entry of cursor.Iterator.CurrentVoiceEntries ?? []) {
+      for (const entry of iterator.CurrentVoiceEntries ?? []) {
         if (entry.IsGrace) continue; // ornaments: too quick to wait on
         const staffIndex = staves.indexOf(entry.ParentSourceStaffEntry.ParentStaff);
         if (staffIndex < 0) continue; // another instrument, e.g. the voice in a song
@@ -134,10 +144,11 @@ export class ScoreView {
         for (const note of entry.Notes) {
           if (note.isRest() || note.IsCueNote || !note.PrintObject) continue;
           if (note.NoteTie && note.NoteTie.StartNote !== note) continue; // tied over: keep holding, don't strike again
-          notes.push({ midi: midiOf(note.halfTone), hand });
+          const length = (note.NoteTie?.Duration ?? note.Length).RealValue;
+          notes.push({ midi: midiOf(note.halfTone), hand, seconds: length * secondsPerWhole(bpm) });
         }
       }
-      steps.push({ notes, bar: cursor.Iterator.CurrentMeasure?.MeasureNumber ?? 0 });
+      steps.push({ notes, bar: iterator.CurrentMeasure?.MeasureNumber ?? 0, time });
       cursor.next();
     }
     cursor.reset();
@@ -145,6 +156,14 @@ export class ScoreView {
     this.wanted = 0;
     return steps;
   }
+}
+
+/** The tempo of a score without a tempo mark, as OpenSheetMusicDisplay assumes too. */
+const DEFAULT_BPM = 100;
+
+/** Tempos count quarter notes per minute; OpenSheetMusicDisplay times things in whole notes. */
+function secondsPerWhole(bpm: number): number {
+  return (4 * 60) / bpm;
 }
 
 /** OpenSheetMusicDisplay counts half steps from C one octave below MIDI's; middle C (MIDI 60) is 48. */

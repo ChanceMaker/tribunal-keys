@@ -4,7 +4,8 @@ import { attachQwertyKeyboard } from './input/qwerty';
 import { ALL_INPUTS, MidiInputManager, type InputInfo, type MidiStatus } from './midi/midi-input';
 import { NoteState } from './midi/note-state';
 import { DEFAULT_KEY, KEYS, pretty, spellMidi } from './music/spelling';
-import { SongMode } from './song/song-mode';
+import { midiOutput } from './song/player';
+import { BUILT_IN_SOUND, SongMode } from './song/song-mode';
 import { KeepAwake } from './ui/keep-awake';
 import { Keyboard } from './ui/keyboard';
 import { Readout } from './ui/readout';
@@ -68,7 +69,14 @@ $('keyboard').append(keyboard.element);
 
 type Mode = 'live' | 'song';
 let mode: Mode = location.hash === '#song' ? 'song' : 'live';
-const songMode = new SongMode($('song'), () => scheduleRender());
+const songMode = new SongMode($('song'), () => scheduleRender(), {
+  // Play: the built-in sound, or a MIDI output such as a hardware synth.
+  async open(id) {
+    if (id === BUILT_IN_SOUND) return (await synth.wake()) ? synth.playback : null;
+    const port = midi.output(id);
+    return port ? midiOutput(port) : null;
+  },
+});
 
 function setMode(next: Mode): void {
   mode = next;
@@ -80,6 +88,7 @@ function setMode(next: Mode): void {
   // The address remembers the mode, so a bookmark or reload opens the same one.
   history.replaceState(null, '', mode === 'song' ? '#song' : location.pathname + location.search);
   if (mode === 'song') songMode.activate();
+  else songMode.deactivate();
   scheduleRender();
 }
 
@@ -224,6 +233,7 @@ const midi = new MidiInputManager({
     updateStatus();
   },
   onSourceDetached: (sourceId) => state.clearSource(sourceId),
+  onOutputsChanged: (outputs) => songMode.setOutputs(outputs),
 });
 
 function fillInputSelect(): void {
